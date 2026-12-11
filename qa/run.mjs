@@ -51,7 +51,7 @@ const NEVER = {};
         if (k.src.join() !== (t[1] === "teisha" ? "d44" : "d45") || !k.why.includes("道路交通法 " + t[2])) why.push("出典・説明の条文が表とちがう");
         if (!t[2].startsWith(t[1] === "teisha" ? "第44条" : "第45条")) why.push("表の条と2段目が合わない");
         if (!k.why.includes(t[0])) why.push("説明の範囲が答えとちがう");
-        if (!/　車をとめてはいけない範囲は？$/.test(P.q) || P.rev) why.push("問いの言い方がちがう");
+        if (!/　車をとめてはいけない、いちばん広い範囲は？$/.test(P.q) || P.rev) why.push("問いの言い方がちがう");
         if (P.q.includes(t[0])) why.push("問いに答えの名前が出ている");
         if (P.opts.some((o) => (NEVER[k.id] || []).includes(o))) why.push("説明に当てはまりうる類が、まちがいの選び肢にまじる");
         if (k.lv === 0 && P.opts.some((o) => near.includes(o))) why.push("やさしいのに、まぎらわしい類がまじる");

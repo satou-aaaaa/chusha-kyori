@@ -49,7 +49,7 @@
   function basyoQ(a, sit, near) {
     return (R, lv) => {
       const si = ri(R, 0, sit.length - 1), ds = distract(R, a, lv, near);
-      const q = sit[si] + "　車をとめてはいけない範囲は？";
+      const q = sit[si] + "　車をとめてはいけない、いちばん広い範囲は？";
       return { type: "act", media: sit.media, q, opts: shuffle(R, [a, ...ds]).map((i) => LEVELS[i]), ans: LEVELS[a], rev: false, v: `${si}:${ds.join(".")}` };
     };
   }
