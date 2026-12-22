@@ -37,20 +37,35 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // part:wrongByRank:begin（shared-workflows の template/parts/data/wrongByRank.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function wrongByRank(R, ans, pool, n) { const u = [...new Set(pool)].filter((v) => v !== ans), lo = u.filter((v) => v < ans), hi = u.filter((v) => v > ans); if (lo.length + hi.length < n) return pickN(R, u, n); const a = Math.max(0, n - hi.length), b = Math.min(n, lo.length), r = a + Math.floor(R() * (b - a + 1)); return [...pickN(R, lo, r), ...pickN(R, hi, n - r)]; }
+  // part:wrongByRank:end
 
   // 選び肢：やさしいは3つ（まぎらわしい範囲 near を入れない）、ふつうは4つ、むずかしいは4つ（near を1つ必ず入れる）
-  function distract(R, a, lv, near) {
-    const all = LEVELS.map((_, i) => i).filter((i) => i !== a);
+  // 2026-12-24 以降の日と練習は、正解より短い選び肢の数を同じ割合で決める（正解が長さの真ん中に集まる偏り 91/116 を直す。過去の日は変えない）
+  // 選び肢の範囲は5つだけだと、正解が中ほど（3m・5m）の問いは、どう選んでも正解が真ん中になる。正解にならない広い範囲を2つ足す（どの問いの正解にもならない）
+  const FRESH_FROM = "2026-12-24", EXTRA = ["15m以内", "20m以内"], ALL = [...LEVELS, ...EXTRA];
+  function distract(R, a, lv, near, fresh) {
+    const all = (fresh ? ALL : LEVELS).map((_, i) => i).filter((i) => i !== a);
+    if (fresh) {
+      if (lv === 0) return wrongByRank(R, a, all.filter((i) => !near.includes(i)), 2);
+      if (lv === 1) return wrongByRank(R, a, all, 3);
+      const n1 = pickN(R, all.filter((i) => near.includes(i)), 1);
+      return [...n1, ...wrongByRank(R, a, all.filter((i) => i !== n1[0]), 2)];
+    }
     if (lv === 0) return pickN(R, all.filter((i) => !near.includes(i)), 2);
     if (lv === 1) return pickN(R, all, 3);
     const nb = all.filter((i) => near.includes(i)), rest = all.filter((i) => !near.includes(i));
     return [...pickN(R, nb, 1), ...pickN(R, rest, 2)];
   }
   function basyoQ(a, sit, near) {
-    return (R, lv) => {
-      const si = ri(R, 0, sit.length - 1), ds = distract(R, a, lv, near);
+    return (R, lv, fresh) => {
+      const si = ri(R, 0, sit.length - 1), ds = distract(R, a, lv, near, fresh);
       const q = sit[si] + "　車をとめてはいけない、いちばん広い範囲は？";
-      return { type: "act", media: sit.media, q, opts: shuffle(R, [a, ...ds]).map((i) => LEVELS[i]), ans: LEVELS[a], rev: false, v: `${si}:${ds.join(".")}` };
+      return { type: "act", media: sit.media, q, opts: shuffle(R, [a, ...ds]).map((i) => ALL[i]), ans: LEVELS[a], rev: false, v: `${si}:${ds.join(".")}` };
     };
   }
   // id：種類、lv：難しさ、ans：答えの範囲、grp：停車もだめ（teisha）か駐車だけだめ（chusha）か、name：帳に出す名前、look：1回目のヒント、key：2回目のヒント（条文の言葉）、why：説明、sit：言い方、near：まぎらわしい範囲、media：問いの見出し
@@ -138,7 +153,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const p = k.make(rng(seedOf(tag)), k.lv, freshTag(tag, FRESH_FROM));
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: GRP_WHY[k.grp], src: k.src.map((s) => SRC[s]), ...p };
   }
   // 同じ問題かを見分ける鍵（種類・言い方・選び肢の組）

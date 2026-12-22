@@ -33,6 +33,8 @@ const TB = {
 };
 // 範囲の並び（短い順）
 const ORDER = ["その場所の中", "1m以内", "3m以内", "5m以内", "10m以内"];
+// 2026-12-24 以降の日と練習で、まちがいの選び肢に足す範囲（どの問いの正解にもならない。data.js の EXTRA）
+const EXTRA_OPT = ["15m以内", "20m以内"];
 // 説明に当てはまりうるので、まちがいの選び肢にしない組（場所ごとに範囲は1つなので無し）
 const NEVER = {};
 {
@@ -41,7 +43,7 @@ const NEVER = {};
     seen[k.id] = new Set();
     for (let s = 0; s < N; s++) {
       const P = G.make(`${k.id}|qa${s}`), why = [], n = k.lv === 0 ? 3 : 4;
-      if (P.opts.length !== n || new Set(P.opts).size !== n || !P.opts.includes(P.ans) || P.opts.some((o) => !ORDER.includes(o))) why.push(`選び肢が${n}つちがう・答えを含まない`);
+      if (P.opts.length !== n || new Set(P.opts).size !== n || !P.opts.includes(P.ans) || P.opts.some((o) => !ORDER.includes(o) && !EXTRA_OPT.includes(o))) why.push(`選び肢が${n}つちがう・答えを含まない`);
       if ([P.q, P.media, ...P.opts].some((x) => typeof x !== "string" || !x || /undefined|NaN|null|\$\{|＠/.test(x))) why.push("中身が空");
       const t = TB[k.id], near = k.near.map((i) => ORDER[i]);
       if (!t) why.push("条文の表に無い種類");
@@ -92,6 +94,16 @@ const NEVER = {};
     if (i < 60) [...dk, ...hk].forEach((k) => cover.add(k));
   }
   check("今日の5問（やさしい2・ふつう2・むずかしい1、種類は重ねない）と上級（むずかしい3・今日のむずかしいと別）を3年分作れる", bad.length === 0, bad.slice(0, 5).join(","));
+  // 数の4択で、正解が大きさの真ん中にばかり来ない（game-fun と同じ数え方：練習の種 fun0〜29。直す前 78%・直したあと 65%。でたらめなら 50%）
+  {
+    let n = 0, mid = 0;
+    for (const k of G.KINDS) for (let s = 0; s < 30; s++) {
+      const P = G.make(`${k.id}|fun${s}`), v = P.opts.map((o) => parseFloat(o)), a = parseFloat(P.ans); // 「その場所の中」を含む組は数えない（game-fun と同じ）
+      if (P.opts.length !== 4 || v.some(isNaN)) continue;
+      n++; const r = [...v].sort((x, y) => x - y).indexOf(a); if (r > 0 && r < 3) mid++;
+    }
+    check("数の4択（範囲）で、正解が大きさの真ん中にある割合が 72% 以下（正解にならない広い範囲を足して分散）", n >= 60 && mid / n <= 0.72, `${mid}/${n}`);
+  }
   check(`2か月のうちに${G.KINDS.length}種類が全部出る・前の日と同じ組の日が少ない`, cover.size === G.KINDS.length && sameAsPrev < 20, `${cover.size}種類・前の日と同じ ${sameAsPrev}日`);
   // 上級は前の日の上級の種類を出さない（2026-12-23 から。種類が足りない分だけ前の日の種類を使う）。過去の日（〜12-22）は作ったときのまま。game-fun の「前の日の上級と同じ種類」の見張り
   {
